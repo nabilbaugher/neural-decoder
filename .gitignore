@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.ipynb_checkpoints/
+
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+data/
+frontend/public/data/
+
+*.log
+.DS_Store
