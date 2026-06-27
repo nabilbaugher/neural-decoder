@@ -14,6 +14,8 @@ from mc_maze import load_session
 PROJECT_ROOT = Path(__file__).resolve().parent
 DEFAULT_DATA_ROOT = PROJECT_ROOT / "data/mc_maze/000128"
 DEFAULT_OUTPUT = PROJECT_ROOT / "frontend/public/data/mc_maze_explorer.json"
+DEFAULT_DECODER_RUNS_ROOT = PROJECT_ROOT / "decoder_runs"
+DEFAULT_DECODER_OUTPUT = PROJECT_ROOT / "frontend/public/data/decoder_runs.json"
 
 
 def timedelta_ms(value: object) -> int | None:
@@ -62,6 +64,37 @@ def unit_rate_hz(spike_frame: pd.DataFrame, bin_width_ms: int) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
         rates = spike_counts / valid_seconds
     return rates.astype(np.float32)
+
+
+def build_decoder_payload(runs_root: Path) -> dict[str, Any]:
+    summaries = []
+    if runs_root.exists():
+        for summary_path in sorted(runs_root.glob("*/summary.json")):
+            try:
+                with summary_path.open("r", encoding="utf-8") as handle:
+                    summaries.append(json.load(handle))
+            except (json.JSONDecodeError, OSError):
+                continue
+
+    def sort_key(summary: dict[str, Any]) -> tuple[float, float, float]:
+        step_r2 = summary.get("metrics", {}).get("stepR2")
+        sort_step_r2 = (
+            -float(step_r2)
+            if isinstance(step_r2, (int, float)) and np.isfinite(step_r2)
+            else float("inf")
+        )
+        rmse = summary.get("metrics", {}).get("rmse")
+        sort_rmse = (
+            float(rmse) if isinstance(rmse, (int, float)) and np.isfinite(rmse) else float("inf")
+        )
+        created_at = pd.to_datetime(summary.get("createdAt"), utc=True, errors="coerce")
+        created_at_sort = -created_at.timestamp() if not pd.isna(created_at) else float("inf")
+        return (sort_step_r2, sort_rmse, created_at_sort)
+
+    return {
+        "generatedAt": pd.Timestamp.now("UTC").isoformat(),
+        "runs": sorted(summaries, key=sort_key),
+    }
 
 
 def build_payload(data_root: Path, bin_width_ms: int) -> dict[str, Any]:
@@ -333,6 +366,18 @@ def parse_args() -> argparse.Namespace:
         default=20,
         help="Temporal bin width used for exported summaries.",
     )
+    parser.add_argument(
+        "--decoder-runs-root",
+        type=Path,
+        default=DEFAULT_DECODER_RUNS_ROOT,
+        help="Directory containing decoder run artifacts.",
+    )
+    parser.add_argument(
+        "--decoder-output",
+        type=Path,
+        default=DEFAULT_DECODER_OUTPUT,
+        help="Where to write the decoder comparison JSON payload.",
+    )
     return parser.parse_args()
 
 
@@ -343,6 +388,12 @@ def main() -> None:
     with args.output.open("w", encoding="utf-8") as handle:
         json.dump(payload, handle, separators=(",", ":"))
     print(f"Wrote {args.output}")
+
+    decoder_payload = build_decoder_payload(args.decoder_runs_root)
+    args.decoder_output.parent.mkdir(parents=True, exist_ok=True)
+    with args.decoder_output.open("w", encoding="utf-8") as handle:
+        json.dump(decoder_payload, handle, separators=(",", ":"))
+    print(f"Wrote {args.decoder_output}")
 
 
 if __name__ == "__main__":

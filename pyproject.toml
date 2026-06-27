@@ -1,0 +1,20 @@
+[project]
+name = "neural-decoder"
+version = "0.1.0"
+description = "Local MC_Maze decoding workspace and comparison tooling."
+requires-python = ">=3.12"
+dependencies = [
+  "h5py",
+  "matplotlib",
+  "nbformat",
+  "numpy",
+  "pandas",
+  "pynwb",
+  "requests",
+  "scipy",
+  "pandas-stubs",
+  "torch",
+]
+
+[tool.uv]
+package = false

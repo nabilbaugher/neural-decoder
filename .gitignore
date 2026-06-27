@@ -11,6 +11,7 @@ frontend/.vite/
 
 data/
 frontend/public/data/
+decoder_runs/
 
 *.log
 .DS_Store

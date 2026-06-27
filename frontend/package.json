@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "refresh-data": "../.venv/bin/python ../export_mc_maze_frontend_data.py",
+    "refresh-data": "uv run python ../export_mc_maze_frontend_data.py",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
